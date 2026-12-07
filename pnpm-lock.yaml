@@ -41,7 +41,7 @@ overrides:
   ip-address: 10.7.1
   js-yaml: 4.3.2
   lodash: 4.18.1
-  minimatch@9: 11.0.8
+  minimatch@9: 11.0.10
   minimatch@10: 11.0.8
   node-forge: 1.4.4
   '@opentelemetry/core': 2.8.0
@@ -15581,7 +15581,7 @@ snapshots:
       fast-check: 3.23.2
       globby: 14.1.0
       jsonc-parser: 3.3.1
-      minimatch: 11.0.8
+      minimatch: 11.0.10
       npm-package-arg: 12.0.2
       ora: 8.2.0
       prompts: 2.4.2
