@@ -70,7 +70,7 @@ overrides:
   '@vitest/mocker': 4.1.12
   webpack: 5.104.1
   webpack-dev-middleware: 7.4.6
-  websocket-driver: 0.8.1
+  websocket-driver: 0.8.3
   ws@8: 8.21.0
   yaml: 2.9.0
 
@@ -7912,8 +7912,8 @@ packages:
       webpack-cli:
         optional: true
 
-  websocket-driver@0.8.1:
-    resolution: {integrity: sha512-Pp2Dio/XE6xCI5if9noFTRpnFsHI6g/bC2IPzKWWtjHodk9v8v8xOHE/XQl64fLiNuJlDSK7gsFdVB+W08Z7Zw==}
+  websocket-driver@0.8.3:
+    resolution: {integrity: sha512-p8+UX0d2H+gKfbaHOhr201sNQ/+vmkCULSGqRJp5pOxzOG8KKGnbuzqDuhoPqnKNC/vgM1c0COdMKSTjasDNpA==}
     engines: {node: '>=0.10.0'}
 
   websocket-extensions@0.3.0:
@@ -12952,7 +12952,7 @@ snapshots:
 
   faye-websocket@0.11.4:
     dependencies:
-      websocket-driver: 0.8.1
+      websocket-driver: 0.8.3
 
   fclone@1.0.11: {}
 
@@ -16147,7 +16147,7 @@ snapshots:
       - esbuild
       - uglify-js
 
-  websocket-driver@0.8.1:
+  websocket-driver@0.8.3:
     dependencies:
       http-parser-js: 0.5.10
       safe-buffer: 5.2.1
