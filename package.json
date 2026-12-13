@@ -112,7 +112,7 @@
       "postcss": "8.5.26",
       "postcss-selector-parser": "7.1.6",
       "preact": "10.29.8",
-      "protobufjs": "7.6.5",
+      "protobufjs": "7.6.6",
       "@protobufjs/utf8": "1.1.2",
       "proxy-addr": "2.0.8",
       "qs": "6.16.1",
