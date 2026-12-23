@@ -110,7 +110,7 @@
       "picomatch@2": "2.3.2",
       "picomatch@4": "4.0.5",
       "postcss": "8.5.26",
-      "postcss-selector-parser": "7.1.6",
+      "postcss-selector-parser": "7.1.8",
       "preact": "10.29.8",
       "protobufjs": "7.6.6",
       "@protobufjs/utf8": "1.1.2",
