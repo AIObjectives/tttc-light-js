@@ -76,7 +76,7 @@
       "axios": "1.22.0",
       "@babel/core": "7.29.21",
       "@babel/plugin-transform-modules-systemjs": "7.29.18",
-      "basic-ftp": "6.2.4",
+      "basic-ftp": "6.2.8",
       "bn.js@4": "4.12.5",
       "bn.js@5": "5.2.5",
       "body-parser": "2.4.0",
