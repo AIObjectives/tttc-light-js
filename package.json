@@ -103,7 +103,7 @@
       "lodash": "4.18.1",
       "minimatch@9": "11.0.10",
       "minimatch@10": "11.0.10",
-      "node-forge": "1.4.4",
+      "node-forge": "1.5.0",
       "@opentelemetry/core": "2.8.0",
       "path-to-regexp": "8.4.2",
       "pbkdf2": "3.1.7",
