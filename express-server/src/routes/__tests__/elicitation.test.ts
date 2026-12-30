@@ -401,7 +401,7 @@ describe("createElicitationEvent", () => {
 
   const setupUserAndEventCreation = (roles: string[] = ["event_organizer"]) => {
     const now = new Date();
-    const mockSet = vi.fn().mockResolvedValue(undefined);
+    const mockCreate = vi.fn().mockResolvedValue(undefined);
     const mockDocGet = vi.fn().mockResolvedValue({
       id: "new-event-id",
       ref: {
@@ -420,9 +420,10 @@ describe("createElicitationEvent", () => {
     });
     const mockDocRef = {
       id: "new-event-id",
-      set: mockSet,
+      create: mockCreate,
       get: mockDocGet,
     };
+    const mockEventDoc = vi.fn().mockReturnValue(mockDocRef);
     const mockCollection = vi.fn((collectionName: string) => {
       if (collectionName === "users_test") {
         return {
@@ -438,10 +439,10 @@ describe("createElicitationEvent", () => {
           }),
         };
       }
-      return { doc: vi.fn().mockReturnValue(mockDocRef) };
+      return { doc: mockEventDoc };
     });
     mockFirebase.db.collection = mockCollection;
-    return { mockSet, mockDocGet };
+    return { mockCreate, mockDocGet, mockEventDoc };
   };
 
   beforeEach(async () => {
@@ -534,7 +535,7 @@ describe("createElicitationEvent", () => {
     });
 
     it("should write document with correct fields", async () => {
-      const { mockSet } = setupUserAndEventCreation();
+      const { mockCreate } = setupUserAndEventCreation();
       mockReq.body = {
         eventName: "My Study",
         mode: "followup",
@@ -545,7 +546,7 @@ describe("createElicitationEvent", () => {
 
       await createElicitationEvent(mockReq, mockRes);
 
-      expect(mockSet).toHaveBeenCalledWith(
+      expect(mockCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           event_name: "My Study",
           owner_user_id: "test-user-id",
@@ -558,7 +559,7 @@ describe("createElicitationEvent", () => {
     });
 
     it("should convert questions array to objects with id and asked_count", async () => {
-      const { mockSet } = setupUserAndEventCreation();
+      const { mockCreate } = setupUserAndEventCreation();
       mockReq.body = {
         eventName: "My Study",
         mode: "survey",
@@ -567,7 +568,7 @@ describe("createElicitationEvent", () => {
 
       await createElicitationEvent(mockReq, mockRes);
 
-      expect(mockSet).toHaveBeenCalledWith(
+      expect(mockCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           questions: [
             { id: 0, text: "Question 1", asked_count: 0 },
@@ -578,7 +579,7 @@ describe("createElicitationEvent", () => {
     });
 
     it("should store followUpQuestions with enabled: true", async () => {
-      const { mockSet } = setupUserAndEventCreation();
+      const { mockCreate } = setupUserAndEventCreation();
       mockReq.body = {
         eventName: "My Study",
         mode: "followup",
@@ -587,7 +588,7 @@ describe("createElicitationEvent", () => {
 
       await createElicitationEvent(mockReq, mockRes);
 
-      expect(mockSet).toHaveBeenCalledWith(
+      expect(mockCreate).toHaveBeenCalledWith(
         expect.objectContaining({
           follow_up_questions: {
             enabled: true,
@@ -595,6 +596,43 @@ describe("createElicitationEvent", () => {
           },
         }),
       );
+    });
+
+    it("never overwrites an existing event when names collide", async () => {
+      const { mockCreate, mockEventDoc } = setupUserAndEventCreation();
+      mockReq.body = { eventName: "my-study", mode: "survey" };
+      mockCreate.mockRejectedValueOnce(
+        Object.assign(new Error("ALREADY_EXISTS"), { code: 6 }),
+      );
+
+      await createElicitationEvent(mockReq, mockRes);
+
+      expect(mockEventDoc).toHaveBeenNthCalledWith(1, "MyStudy");
+      expect(mockEventDoc).toHaveBeenLastCalledWith("MyStudy-new-event-id");
+      expect(mockCreate).toHaveBeenCalledTimes(2);
+      expect(mockRes.status).toHaveBeenCalledWith(201);
+    });
+
+    it("does not retry on unrelated Firestore errors", async () => {
+      const { mockCreate } = setupUserAndEventCreation();
+      mockCreate.mockRejectedValue(
+        Object.assign(new Error("UNAVAILABLE"), { code: 14 }),
+      );
+
+      await createElicitationEvent(mockReq, mockRes);
+
+      expect(mockCreate).toHaveBeenCalledTimes(1);
+      expect(mockSendError.sendErrorByCode).toHaveBeenCalled();
+    });
+
+    it("uses a generated ID when the name has no ASCII characters", async () => {
+      const { mockEventDoc } = setupUserAndEventCreation();
+      mockReq.body = { eventName: "調査", mode: "survey" };
+
+      await createElicitationEvent(mockReq, mockRes);
+
+      expect(mockEventDoc).toHaveBeenLastCalledWith("new-event-id");
+      expect(mockRes.status).toHaveBeenCalledWith(201);
     });
 
     it("should use dev collection name in development", async () => {
@@ -621,7 +659,7 @@ describe("createElicitationEvent", () => {
         return {
           doc: vi.fn().mockReturnValue({
             id: "new-event-id",
-            set: vi.fn().mockResolvedValue(undefined),
+            create: vi.fn().mockResolvedValue(undefined),
             get: vi.fn().mockResolvedValue({
               id: "new-event-id",
               ref: {

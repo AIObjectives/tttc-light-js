@@ -974,11 +974,10 @@ async function handleIdBasedReport(
   }
 }
 
-async function handleLegacyReport(req: RequestWithLogger, res: Response) {
+async function handleLegacyReport(req: RequestWithOptionalAuth, res: Response) {
   // Add deprecation signaling for legacy URLs
   addDeprecationSignaling(res, "/report/:identifier (legacy)");
 
-  // Use existing legacy parsing logic
   const parsed = getBucketAndFileName(req);
   if (parsed.tag === "failure") {
     return sendErrorByCode(res, ERROR_CODES.REPORT_NOT_FOUND, reportLogger);
@@ -987,6 +986,23 @@ async function handleLegacyReport(req: RequestWithLogger, res: Response) {
   try {
     const { bucket, fileName } = parsed.value;
     const env = req.context.env;
+
+    if (!env.ALLOWED_GCS_BUCKETS.includes(bucket)) {
+      return sendErrorByCode(res, ERROR_CODES.REPORT_NOT_FOUND, reportLogger);
+    }
+
+    // Every servable report has a ReportRef; without one there is nothing to
+    // authorize against, so the object is never signed.
+    const reportRef = await findReportRefByUri(
+      `https://storage.googleapis.com/${bucket}/${fileName}`,
+    );
+    if (
+      !reportRef ||
+      !checkReportAccess(reportRef.data, req.auth?.uid).allowed
+    ) {
+      return sendErrorByCode(res, ERROR_CODES.REPORT_NOT_FOUND, reportLogger);
+    }
+
     const storage = new Bucket(env.GOOGLE_CREDENTIALS_ENCODED, bucket);
     const urlResult = await storage.getUrl(fileName);
 
@@ -998,7 +1014,8 @@ async function handleLegacyReport(req: RequestWithLogger, res: Response) {
       return sendErrorByCode(res, ERROR_CODES.STORAGE_ERROR, reportLogger);
     }
 
-    res.set("Cache-Control", "private, max-age=300"); // Legacy reports are stable
+    // Short-lived so visibility changes take effect promptly
+    res.set("Cache-Control", "private, max-age=60");
     return res.json({
       status: "finished",
       dataUrl: urlResult.value,

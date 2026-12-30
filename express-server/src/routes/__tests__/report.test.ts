@@ -284,12 +284,63 @@ describe("Report Routes", () => {
       };
 
       setupStorageMock(mockStorage);
+      vi.mocked(Firebase.findReportRefByUri).mockResolvedValue({
+        id: testReportId,
+        data: createTestReportRef(),
+      });
 
       await getUnifiedReportHandler(mockReq, asExpressResponse(mockRes));
 
       expect(mockRes.json).toHaveBeenCalledWith({
         status: "finished",
         dataUrl: TEST_CONSTANTS.LEGACY_SIGNED_URL,
+      });
+    });
+
+    describe("legacy URL access control", () => {
+      const legacyUri = `${TEST_CONSTANTS.BUCKET_NAME}/${TEST_CONSTANTS.FILE_NAME}`;
+      const privateRef = {
+        id: testReportId,
+        data: createTestReportRef({ isPublic: false }),
+      };
+
+      const requestLegacy = async (identifier: string, uid?: string) => {
+        const storage = createMockStorage();
+        setupStorageMock(storage);
+        mockReq.params = { identifier };
+        if (uid) mockReq.auth = { uid } as RequestWithOptionalAuth["auth"];
+        await getUnifiedReportHandler(mockReq, asExpressResponse(mockRes));
+        return storage;
+      };
+
+      it.each([
+        ["anonymous users", undefined],
+        ["other users", "someone-else"],
+      ])("does not sign a private report for %s", async (_label, uid) => {
+        vi.mocked(Firebase.findReportRefByUri).mockResolvedValue(privateRef);
+        const storage = await requestLegacy(legacyUri, uid);
+        expect(storage.getUrl).not.toHaveBeenCalled();
+        expect(mockRes.status).toHaveBeenCalledWith(404);
+      });
+
+      it("signs a private report for its owner", async () => {
+        vi.mocked(Firebase.findReportRefByUri).mockResolvedValue(privateRef);
+        const storage = await requestLegacy(legacyUri, TEST_CONSTANTS.USER_ID);
+        expect(storage.getUrl).toHaveBeenCalledWith(TEST_CONSTANTS.FILE_NAME);
+      });
+
+      it("does not sign an object that has no report record", async () => {
+        vi.mocked(Firebase.findReportRefByUri).mockResolvedValue(null);
+        const storage = await requestLegacy(legacyUri);
+        expect(storage.getUrl).not.toHaveBeenCalled();
+        expect(mockRes.status).toHaveBeenCalledWith(404);
+      });
+
+      it("rejects buckets outside the allowlist without a lookup", async () => {
+        const storage = await requestLegacy("some-other-bucket/file.json");
+        expect(Firebase.findReportRefByUri).not.toHaveBeenCalled();
+        expect(storage.getUrl).not.toHaveBeenCalled();
+        expect(mockRes.status).toHaveBeenCalledWith(404);
       });
     });
 
@@ -377,8 +428,9 @@ describe("Report Routes", () => {
       // This is acceptable as it doesn't expose system paths and fails securely
       expect(mockRes.json).toHaveBeenCalledWith({
         error: {
-          code: "STORAGE_ERROR",
-          message: "Unable to access the report. Please try again.",
+          code: "REPORT_NOT_FOUND",
+          message:
+            "We couldn't find that report. It may have been deleted or moved.",
         },
       });
 
@@ -395,8 +447,9 @@ describe("Report Routes", () => {
       // XSS attempt is treated as legacy URL and fails safely
       expect(mockRes.json).toHaveBeenCalledWith({
         error: {
-          code: "STORAGE_ERROR",
-          message: "Unable to access the report. Please try again.",
+          code: "REPORT_NOT_FOUND",
+          message:
+            "We couldn't find that report. It may have been deleted or moved.",
         },
       });
     });
@@ -442,6 +495,10 @@ describe("Report Routes", () => {
       mockReq.params = { identifier: testUri };
       const mockStorage = createMockStorage();
       setupStorageMock(mockStorage);
+      vi.mocked(Firebase.findReportRefByUri).mockResolvedValue({
+        id: testReportId,
+        data: createTestReportRef(),
+      });
 
       await getUnifiedReportHandler(mockReq, asExpressResponse(mockRes));
 
