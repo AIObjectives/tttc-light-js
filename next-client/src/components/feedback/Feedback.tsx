@@ -116,12 +116,12 @@ function FeedbackForm() {
       });
 
       const json = await httpResponse.json();
-      const apiResult = feedbackResponse.parse(json).response;
+      const result = feedbackResponse.parse(json);
 
-      if (apiResult[0] === "data") {
+      if ("success" in result) {
         toast.success("Thank you for your feedback");
       } else {
-        toast.error(apiResult[1].message);
+        toast.error(result.error.message);
       }
     } catch (error) {
       feedbackLogger.error({ error }, "Feedback submission failed");

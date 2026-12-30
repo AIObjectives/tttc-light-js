@@ -7,13 +7,10 @@ export const feedbackRequest = z.object({
 
 export type FeedbackRequest = z.infer<typeof feedbackRequest>;
 
-export const feedbackResponseData = z.union([
-  z.tuple([z.literal("data"), z.literal("success")]),
-  z.tuple([z.literal("error"), z.object({ message: z.string() })]),
+/** Express replies with a success flag, or the standard error body */
+export const feedbackResponse = z.union([
+  z.object({ success: z.literal(true) }),
+  z.object({ error: z.object({ message: z.string() }) }),
 ]);
-
-export const feedbackResponse = z.object({
-  response: feedbackResponseData,
-});
 
 export type FeedbackResponse = z.infer<typeof feedbackResponse>;
