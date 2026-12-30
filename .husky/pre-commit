@@ -1,4 +1,10 @@
 #!/bin/bash
+# Catches keys regardless of filename, including files added with git add -f
+if git diff --cached -U0 | grep -qE '^\+.*(-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|"type": *"service_account")'; then
+  echo "Blocked: staged changes contain a private key or service account credential."
+  exit 1
+fi
+
 echo "Running Biome on staged files..."
 
 # Check and fix staged files

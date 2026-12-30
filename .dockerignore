@@ -15,3 +15,9 @@ package-lock.json
 
 # pnpm cache (lock file is copied explicitly in Dockerfiles)
 .pnpm-store
+
+# Service account keys must live outside the repo
+**/*admin key*
+**/*admin-key*
+**/*serviceAccount*.json
+**/*service-account*.json

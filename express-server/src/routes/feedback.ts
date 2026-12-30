@@ -2,11 +2,12 @@ import type { Response } from "express";
 import { ERROR_CODES } from "tttc-common/errors";
 import { z } from "zod";
 import { admin, db, ensureUserDocument, getCollectionName } from "../Firebase";
+import { hasUnverifiedEmail } from "../lib/emailVerification";
 import type { RequestWithAuth } from "../types/request";
 import { sendErrorByCode } from "./sendError";
 
 const feedbackRequest = z.object({
-  text: z.string(),
+  text: z.string().trim().min(1).max(10_000),
 });
 
 /**
@@ -30,9 +31,7 @@ export default async function feedback(req: RequestWithAuth, res: Response) {
     req.log.info({ uid: decodedUser.uid }, "Token verified");
 
     // Require email verification for email/password users
-    const isEmailPasswordUser =
-      decodedUser.firebase?.sign_in_provider === "password";
-    if (isEmailPasswordUser && !decodedUser.email_verified) {
+    if (hasUnverifiedEmail(decodedUser)) {
       req.log.warn({ uid: decodedUser.uid }, "Email not verified");
       return sendErrorByCode(res, ERROR_CODES.AUTH_EMAIL_NOT_VERIFIED, req.log);
     }

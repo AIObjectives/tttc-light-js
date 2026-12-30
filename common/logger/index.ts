@@ -136,7 +136,7 @@ const customCensor = (value: any, path: string[]): any => {
 };
 
 // Define sensitive field paths for redaction
-const REDACTION_PATHS = [
+export const REDACTION_PATHS = [
   "uid",
   "email",
   "displayName",
@@ -162,6 +162,11 @@ const REDACTION_PATHS = [
   "*.apiKey",
   "*.accessToken",
   "*.refreshToken",
+  // pino-http logs request and response headers on every request
+  "req.headers.authorization",
+  "req.headers.cookie",
+  'req.headers["x-openai-api-key"]',
+  'res.headers["set-cookie"]',
 ];
 
 // Base logger configuration

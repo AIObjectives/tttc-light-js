@@ -10,6 +10,9 @@ import { logger } from "tttc-common/logger";
 import { pipelineJobSchema } from "tttc-common/schema";
 import { initServices } from "./services";
 
+// Pub/Sub messages are capped at 10MB, which base64 encoding grows by a third
+const MAX_PUSH_BODY_BYTES = 15 * 1024 * 1024;
+
 const mainLogger = logger.child({ module: "main" });
 
 async function main() {
@@ -57,7 +60,14 @@ async function main() {
         try {
           // Read the request body
           const chunks: Buffer[] = [];
+          let bodySize = 0;
           for await (const chunk of req) {
+            bodySize += chunk.length;
+            if (bodySize > MAX_PUSH_BODY_BYTES) {
+              res.writeHead(413, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Payload too large" }));
+              return;
+            }
             chunks.push(chunk);
           }
           const body = Buffer.concat(chunks).toString("utf-8");
@@ -101,7 +111,7 @@ async function main() {
           res.writeHead(statusCode, { "Content-Type": "application/json" });
           res.end(
             JSON.stringify({
-              error: error instanceof Error ? error.message : String(error),
+              error: "Failed to process message",
             }),
           );
         } finally {

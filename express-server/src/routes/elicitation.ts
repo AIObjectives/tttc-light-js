@@ -3,7 +3,7 @@ import * as api from "tttc-common/api";
 import { ERROR_CODES } from "tttc-common/errors";
 import type { ElicitationEventSummary } from "tttc-common/firebase";
 import { logger } from "tttc-common/logger";
-import { isEventOrganizer } from "tttc-common/permissions";
+import { CAPABILITIES, isEventOrganizer } from "tttc-common/permissions";
 import * as prompts from "tttc-common/prompts";
 import type * as schema from "tttc-common/schema";
 import { admin, db, getCollectionName } from "../Firebase";
@@ -15,10 +15,13 @@ import type { RequestWithAuth } from "../types/request";
 import {
   addAnonymousNames,
   buildPipelineJob,
+  calculateDataSize,
   createAndSaveReport,
   createUserDocuments,
 } from "./create";
 import { sendErrorByCode } from "./sendError";
+
+const MAX_EVENT_REPORT_BYTES = CAPABILITIES.large_uploads.csvSizeLimit;
 
 const elicitationLogger = logger.child({ module: "elicitation" });
 
@@ -28,7 +31,7 @@ const elicitationLogger = logger.child({ module: "elicitation" });
  */
 function sanitizeCsvCell(value: string): string {
   const str = String(value ?? "");
-  if (/^[=+\-@\t]/.test(str)) {
+  if (/^\s*[=+\-@]/.test(str) || /^[\t\r]/.test(str)) {
     return `'${str}`;
   }
   return str;
@@ -301,6 +304,16 @@ export async function downloadElicitationEventCsv(
     const userId = decodedUser.uid;
     const eventId = req.params.id;
 
+    // Check feature flag
+    const featureEnabled = await isFeatureEnabled(
+      FEATURE_FLAGS.ELICITATION_ENABLED,
+      { userId },
+    );
+    if (!featureEnabled) {
+      sendErrorByCode(res, ERROR_CODES.AUTH_UNAUTHORIZED, elicitationLogger);
+      return;
+    }
+
     if (!eventId) {
       elicitationLogger.warn({ userId }, "Event ID not provided");
       sendErrorByCode(res, ERROR_CODES.INVALID_REQUEST, elicitationLogger);
@@ -417,6 +430,16 @@ export async function generateReportForEvent(
     const userId = decodedUser.uid;
     const eventId = req.params.id;
 
+    // Check feature flag
+    const featureEnabled = await isFeatureEnabled(
+      FEATURE_FLAGS.ELICITATION_ENABLED,
+      { userId },
+    );
+    if (!featureEnabled) {
+      sendErrorByCode(res, ERROR_CODES.AUTH_UNAUTHORIZED, elicitationLogger);
+      return;
+    }
+
     if (!eventId) {
       elicitationLogger.warn({ userId }, "Event ID not provided");
       sendErrorByCode(res, ERROR_CODES.INVALID_REQUEST, elicitationLogger);
@@ -497,6 +520,11 @@ export async function generateReportForEvent(
         "No participant responses found for report generation",
       );
       sendErrorByCode(res, ERROR_CODES.INVALID_REQUEST, elicitationLogger);
+      return;
+    }
+
+    if ((calculateDataSize(sourceRows) ?? 0) > MAX_EVENT_REPORT_BYTES) {
+      sendErrorByCode(res, ERROR_CODES.CSV_TOO_LARGE, elicitationLogger);
       return;
     }
 

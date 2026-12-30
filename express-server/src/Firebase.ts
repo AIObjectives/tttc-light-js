@@ -650,8 +650,13 @@ export async function updateReportRefStatusWithRetry(
   }
 }
 
+/**
+ * Verify an ID token, rejecting disabled accounts and revoked sessions.
+ * To ban a user, disable them in Firebase Auth. The Firestore `isValid` field
+ * must not be used for this because users can edit their own document.
+ */
 export async function verifyUser(token: string) {
-  return await auth.verifyIdToken(token);
+  return await auth.verifyIdToken(token, true);
 }
 
 /**
@@ -802,7 +807,7 @@ async function createNewUserDocument(
     firebaseUid,
     email,
     displayName,
-    isValid: true, // Set to false to ban/disable user
+    isValid: true, // Informational only; see verifyUser for banning
     roles: ["user"],
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
     lastLoginAt: admin.firestore.FieldValue.serverTimestamp(),

@@ -31,6 +31,7 @@ vi.mock("../../Firebase", () => ({
 
 // Mock permissions module
 vi.mock("tttc-common/permissions", () => ({
+  CAPABILITIES: { large_uploads: { csvSizeLimit: 4 * 1024 * 1024 } },
   isEventOrganizer: vi.fn((roles: string[]) =>
     roles.includes("event_organizer"),
   ),
@@ -77,6 +78,7 @@ vi.mock("../create", () => ({
   createAndSaveReport: vi.fn(),
   createUserDocuments: vi.fn(),
   buildPipelineJob: vi.fn(),
+  calculateDataSize: vi.fn(),
   addAnonymousNames: vi.fn((data: { data: unknown[] }) => data),
 }));
 

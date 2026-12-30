@@ -420,20 +420,34 @@ async function determineLegacyStatus(
   );
 }
 
+type PublicReportRef = Omit<
+  ReportRef,
+  "userId" | "jobId" | "reportDataUri" | "errorMessage" | "elicitationEventId"
+>;
+
+/** Internal identifiers are only returned to the report's owner. */
+function metadataForViewer(
+  reportRef: ReportRef,
+  isOwner: boolean,
+): ReportRef | PublicReportRef {
+  if (isOwner) return reportRef;
+  const {
+    userId: _userId,
+    jobId: _jobId,
+    reportDataUri: _reportDataUri,
+    errorMessage: _errorMessage,
+    elicitationEventId: _elicitationEventId,
+    ...publicFields
+  } = reportRef;
+  return publicFields;
+}
+
 /**
  * Response data for a finished report with data URL
  */
 interface FinishedReportResponse {
   status: "finished";
   dataUrl: string;
-  metadata: ReportRef;
-}
-
-/**
- * Response data for an in-progress or failed report
- */
-interface InProgressReportResponse {
-  status: api.ReportJobStatus;
   metadata: ReportRef;
 }
 
@@ -539,16 +553,6 @@ async function buildFinishedReportResponse(
       metadata: reportRef,
     },
   };
-}
-
-/**
- * Builds response for an in-progress or failed report.
- */
-function buildInProgressResponse(
-  status: api.ReportJobStatus,
-  reportRef: ReportRef,
-): InProgressReportResponse {
-  return { status, metadata: reportRef };
 }
 
 /**
@@ -853,6 +857,7 @@ async function handleReportDataInclusion(
   res.set("Cache-Control", "private, max-age=60");
   res.json({
     ...result.value,
+    metadata: metadataForViewer(reportRef, isOwner),
     isOwner,
     reportData: reportDataResult.value,
   });
@@ -882,7 +887,11 @@ async function handleFinishedReport(
   }
 
   res.set("Cache-Control", "private, max-age=60");
-  res.json({ ...result.value, isOwner });
+  res.json({
+    ...result.value,
+    metadata: metadataForViewer(reportRef, isOwner),
+    isOwner,
+  });
 }
 
 async function handleIdBasedReport(
@@ -954,7 +963,11 @@ async function handleIdBasedReport(
     }
 
     res.set("Cache-Control", "no-cache");
-    return res.json({ ...buildInProgressResponse(status, reportRef), isOwner });
+    return res.json({
+      status,
+      metadata: metadataForViewer(reportRef, isOwner),
+      isOwner,
+    });
   } catch (error) {
     reportLogger.error({ error, reportId }, "Error getting ID-based report");
     return sendErrorByCode(res, ERROR_CODES.SERVICE_UNAVAILABLE, reportLogger);

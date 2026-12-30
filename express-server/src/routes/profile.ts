@@ -9,6 +9,7 @@ import type { Response } from "express";
 import { logger } from "tttc-common/logger";
 import { z } from "zod";
 import * as firebase from "../Firebase";
+import { hasUnverifiedEmail } from "../lib/emailVerification";
 import { createMondayItem } from "../services/monday";
 import type { RequestWithAuth } from "../types/request";
 import { sendErrorByCode } from "./sendError";
@@ -92,7 +93,11 @@ export async function updateProfile(req: RequestWithAuth, res: Response) {
 
     // For profile updates on existing users, we want to update monday.com
     // Since ensureUserDocument only syncs for NEW users, we need to manually sync here
-    if (decodedToken.name && decodedToken.email) {
+    if (
+      decodedToken.name &&
+      decodedToken.email &&
+      !hasUnverifiedEmail(decodedToken)
+    ) {
       // Trigger monday.com sync (async, non-blocking)
       createMondayItem({
         displayName: decodedToken.name,

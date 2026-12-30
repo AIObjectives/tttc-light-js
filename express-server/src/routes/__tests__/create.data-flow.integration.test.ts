@@ -429,7 +429,7 @@ describe("End-to-End Data Flow Integration", () => {
           },
           data: ["csv", []],
         })
-        .expect(500); // Zod validation errors return 500
+        .expect(400);
 
       // Validation should not be called for malformed request
       expect(mockStorageSave).not.toHaveBeenCalled();
