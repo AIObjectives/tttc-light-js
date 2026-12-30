@@ -105,7 +105,7 @@
       "ip-address": "10.7.1",
       "js-yaml": "4.3.2",
       "lodash": "4.18.1",
-      "minimatch@9": "11.0.10",
+      "minimatch@9": "11.0.25",
       "minimatch@10": "11.0.10",
       "node-forge": "1.5.0",
       "@opentelemetry/core": "2.8.0",
