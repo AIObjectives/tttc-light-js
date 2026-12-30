@@ -76,10 +76,9 @@ export async function proxy(request: NextRequest) {
     const response = await fetch(targetUrl, {
       method: request.method,
       headers: request.headers,
-      body: request.body,
-      // Required for streaming request bodies (POST/PUT)
-      // @ts-expect-error - duplex is a valid fetch option but not in all TS definitions
-      duplex: "half",
+      // Buffered, not streamed: Node's fetch throws on a 401 response when the
+      // request body is a stream, which hid sign-in errors behind a 503
+      body: request.body ? await request.arrayBuffer() : undefined,
     });
 
     // Create response with Express headers
