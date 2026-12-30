@@ -146,6 +146,37 @@ function toPascalCase(str: string): string {
     .join("");
 }
 
+const FIRESTORE_ALREADY_EXISTS = 6;
+
+/**
+ * Create an event document under a readable ID derived from its name.
+ * Uses create() so an existing event (and its participants) can never be
+ * overwritten; a name collision gets a random suffix instead.
+ */
+async function createEventDocument(
+  collection: FirebaseFirestore.CollectionReference,
+  eventName: string,
+  docData: Record<string, unknown>,
+): Promise<FirebaseFirestore.DocumentReference> {
+  const baseId = toPascalCase(eventName);
+  if (baseId) {
+    const docRef = collection.doc(baseId);
+    try {
+      await docRef.create(docData);
+      return docRef;
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== FIRESTORE_ALREADY_EXISTS) {
+        throw error;
+      }
+    }
+  }
+
+  const randomId = collection.doc().id;
+  const docRef = collection.doc(baseId ? `${baseId}-${randomId}` : randomId);
+  await docRef.create(docData);
+  return docRef;
+}
+
 /**
  * Get elicitation collection name with environment suffix
  */
@@ -723,9 +754,6 @@ export async function createElicitationEvent(
     const collectionName = getElicitationCollectionName(
       req.context.env.NODE_ENV,
     );
-    const docRef = db
-      .collection(collectionName)
-      .doc(toPascalCase(body.eventName));
     const now = new Date();
 
     const docData: Record<string, unknown> = {
@@ -781,7 +809,11 @@ export async function createElicitationEvent(
       docData.expected_participant_count = body.expectedParticipantCount;
     docData.event_initialized = false;
 
-    await docRef.set(docData);
+    const docRef = await createEventDocument(
+      db.collection(collectionName),
+      body.eventName,
+      docData,
+    );
 
     const eventDoc = await docRef.get();
     const event = await buildEventSummary(eventDoc, userId);
