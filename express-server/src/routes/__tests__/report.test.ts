@@ -166,6 +166,11 @@ const createTestReportRef = (
   ...overrides,
 });
 
+const publicMetadata = (ref: ReportRef) => {
+  const { userId, jobId, reportDataUri, ...rest } = ref;
+  return rest;
+};
+
 const createMockStorage = (
   urlValue: string = TEST_CONSTANTS.SIGNED_URL,
   shouldFail = false,
@@ -248,9 +253,25 @@ describe("Report Routes", () => {
       expect(mockRes.json).toHaveBeenCalledWith({
         status: "finished",
         dataUrl: TEST_CONSTANTS.SIGNED_URL,
-        metadata: testReportRef,
+        metadata: publicMetadata(testReportRef),
         isOwner: false,
       });
+    });
+
+    it("returns full metadata to the owner", async () => {
+      const testReportRef = createTestReportRef({ status: "completed" });
+      setupRequestParams({ identifier: testReportId }, mockReq);
+      mockReq.auth = {
+        uid: TEST_CONSTANTS.USER_ID,
+      } as RequestWithOptionalAuth["auth"];
+      vi.mocked(Firebase.getReportRefById).mockResolvedValue(testReportRef);
+      setupStorageMock(createMockStorage());
+
+      await getUnifiedReportHandler(mockReq, asExpressResponse(mockRes));
+
+      expect(mockRes.json).toHaveBeenCalledWith(
+        expect.objectContaining({ metadata: testReportRef, isOwner: true }),
+      );
     });
 
     it("should handle legacy bucket URL", async () => {
@@ -341,7 +362,7 @@ describe("Report Routes", () => {
 
       expect(mockRes.json).toHaveBeenCalledWith({
         status: "clustering",
-        metadata: testReportRef,
+        metadata: publicMetadata(testReportRef),
         isOwner: false,
       });
     });

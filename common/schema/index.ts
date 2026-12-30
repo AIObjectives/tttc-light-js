@@ -44,18 +44,21 @@ export const llmPieChart = z.object({
 
 export type LLMPieChart = z.infer<typeof llmPieChart>;
 
+// Defaults are under 3k characters; this bounds LLM cost from custom prompts
+const MAX_INSTRUCTIONS_LENGTH = 20_000;
+
 export const llmUserConfig = z.object({
-  title: z.string().min(1),
-  description: z.string().min(1),
-  systemInstructions: z.string().min(1),
-  clusteringInstructions: z.string().min(1),
-  extractionInstructions: z.string().min(1),
-  dedupInstructions: z.string().min(1),
-  summariesInstructions: z.string().min(1),
-  cruxInstructions: z.string(),
+  title: z.string().min(1).max(500),
+  description: z.string().min(1).max(10_000),
+  systemInstructions: z.string().min(1).max(MAX_INSTRUCTIONS_LENGTH),
+  clusteringInstructions: z.string().min(1).max(MAX_INSTRUCTIONS_LENGTH),
+  extractionInstructions: z.string().min(1).max(MAX_INSTRUCTIONS_LENGTH),
+  dedupInstructions: z.string().min(1).max(MAX_INSTRUCTIONS_LENGTH),
+  summariesInstructions: z.string().min(1).max(MAX_INSTRUCTIONS_LENGTH),
+  cruxInstructions: z.string().max(MAX_INSTRUCTIONS_LENGTH),
   cruxesEnabled: z.boolean(),
   bridgingEnabled: z.boolean().default(false),
-  outputLanguage: z.string().default("English"),
+  outputLanguage: z.string().max(100).default("English"),
   // Visibility: false = private (default for new reports), true = public
   isPublic: z.boolean().default(false),
 });

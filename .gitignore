@@ -20,6 +20,12 @@ storybook-static/
 google-credentials.json
 **/*/credentials/*
 
+# Service account keys must live outside the repo
+*admin key*
+*admin-key*
+*serviceAccount*.json
+*service-account*.json
+
 # Cache
 **/.cache/*
 .turbo

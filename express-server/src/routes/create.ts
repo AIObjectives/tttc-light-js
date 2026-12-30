@@ -22,6 +22,7 @@ import { DEFAULT_MODEL, isSupportedModel } from "tttc-common/schema";
 import * as firebase from "../Firebase";
 import { isFeatureEnabled } from "../featureFlags";
 import { FEATURE_FLAGS } from "../featureFlags/constants";
+import { hasUnverifiedEmail } from "../lib/emailVerification";
 import type { PipelineJob } from "../queue/types";
 import { nodeWorkerQueue } from "../server";
 import { createStorage } from "../storage";
@@ -208,16 +209,12 @@ export const createAndSaveReport = async (
  * Note: firebase.sign_in_provider is only present in real Firebase tokens.
  */
 const assertEmailVerified = (decodedUser: DecodedIdToken): void => {
-  const isEmailPasswordUser =
-    decodedUser.firebase?.sign_in_provider === "password";
-  const isEmailVerified = decodedUser.email_verified === true;
-  if (isEmailPasswordUser && !isEmailVerified) {
+  if (hasUnverifiedEmail(decodedUser)) {
     createLogger.warn(
       {
         uid: decodedUser.uid,
         email: decodedUser.email,
         provider: decodedUser.firebase?.sign_in_provider,
-        emailVerified: isEmailVerified,
       },
       "Email verification required for email/password users",
     );
@@ -363,7 +360,9 @@ const useAnonymousNames = (numOfEmptyInterviewRows: number) => {
  * @param data Array of parsed row objects
  * @returns Size in bytes or undefined if no data
  */
-const calculateDataSize = (data: schema.SourceRow[]): number | undefined => {
+export const calculateDataSize = (
+  data: schema.SourceRow[],
+): number | undefined => {
   if (!data || data.length === 0) {
     return undefined;
   }
@@ -597,6 +596,8 @@ function getErrorCodeForException(e: unknown): ErrorCode {
   switch (errorName) {
     case "EmailNotVerifiedError":
       return ERROR_CODES.AUTH_EMAIL_NOT_VERIFIED;
+    case "ZodError":
+      return ERROR_CODES.VALIDATION_ERROR;
     case "CreateReportError":
       // CSV security violations are client errors, not server errors
       return ERROR_CODES.CSV_SECURITY_VIOLATION;

@@ -1,6 +1,7 @@
 import type { Response } from "express";
 import { ERROR_CODES } from "tttc-common/errors";
 import * as firebase from "../Firebase";
+import { hasUnverifiedEmail } from "../lib/emailVerification";
 import { createMondayItem } from "../services/monday";
 import type { RequestWithAuth } from "../types/request";
 import { sendErrorByCode } from "./sendError";
@@ -23,7 +24,7 @@ export default async function ensureUser(req: RequestWithAuth, res: Response) {
     );
 
     // Sync new users to Monday.com CRM
-    if (isNew && decodedUser.email) {
+    if (isNew && decodedUser.email && !hasUnverifiedEmail(decodedUser)) {
       req.log.info(
         { uid: decodedUser.uid, email: decodedUser.email },
         "New user - syncing to Monday.com",

@@ -23,7 +23,6 @@ import {
   contextMiddleware,
   correlationIdMiddleware,
   optionalAuthMiddleware,
-  visibilityRateLimitMiddleware,
 } from "./middleware";
 import { GooglePubSubQueue } from "./queue/providers/googlePubSub";
 import authEvents from "./routes/authEvents";
@@ -48,7 +47,7 @@ import {
 import { updateReportVisibility } from "./routes/reportVisibility";
 import { getUserLimits } from "./routes/user";
 import { validateEnv } from "./types/context";
-import type { RequestWithLogger } from "./types/request";
+import type { RequestWithAuth, RequestWithLogger } from "./types/request";
 import {
   createCorsOptions,
   getAllowedOrigins,
@@ -105,7 +104,12 @@ if (process.env.NODE_ENV === "production") {
   // Could be its own env var, but correct for now.
   app.set("trust proxy", 1);
 }
-app.use(express.json({ limit: "50mb" }));
+// Report uploads are large, so /create parses its own body after authentication
+const defaultJsonParser = express.json({ limit: "1mb" });
+const uploadJsonParser = express.json({ limit: "10mb" });
+app.use((req, res, next) =>
+  req.path === "/create" ? next() : defaultJsonParser(req, res, next),
+);
 app.use(express.static("public"));
 
 // HTTP request logging with pino
@@ -156,12 +160,15 @@ const rateLimitLogger = logger.child({ module: "rate-limiter" });
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const REPORT_LIMIT_MAX = 2000; // requests per window
 const AUTH_LIMIT_MAX = 5000; // requests per window
+const GENERATION_LIMIT_MAX = 20; // LLM-backed report generations per user
+const VISIBILITY_LIMIT_MAX = 10; // visibility changes per report per user
+const HOUR_MS = 60 * 60 * 1000;
 const HEALTH_LIMIT_MAX = 300; // 300 requests per minute (5/second) - generous for monitoring tools while preventing abuse
 const HEALTH_LIMIT_WINDOW_MS = 60 * 1000; // 1 minute
 
 // Helper function to create rate limit handler
 const createRateLimitHandler = (
-  limitType: "auth" | "report",
+  limitType: "auth" | "report" | "generation" | "visibility",
   limit: number,
   windowMs: number,
 ) => {
@@ -174,7 +181,7 @@ const createRateLimitHandler = (
     const message =
       limitType === "auth"
         ? "Auth rate limit exceeded - critical path blocked"
-        : "Report rate limit exceeded";
+        : `Rate limit exceeded: ${limitType}`;
 
     logFn(
       {
@@ -277,6 +284,38 @@ const healthRateLimiter = rateLimit({
   }),
 });
 
+/**
+ * Per-user limiter. Must run after authMiddleware. Needed because requests
+ * proxied through the Next.js server all share one IP address.
+ */
+const createUserRateLimiter = (
+  limitType: "generation" | "visibility",
+  max: number,
+  keySuffix: (req: express.Request) => string = () => "",
+) =>
+  rateLimit({
+    windowMs: HOUR_MS,
+    max,
+    keyGenerator: (req) =>
+      `${(req as RequestWithAuth).auth.uid}${keySuffix(req)}`,
+    store: new RedisStore({
+      sendCommand: (command: string, ...args: string[]) =>
+        redisConnection.call(command, ...args) as Promise<RedisReply>,
+      prefix: `${rateLimitPrefix}-rate-limit-${limitType}`,
+    }),
+    handler: createRateLimitHandler(limitType, max, HOUR_MS),
+  });
+
+const generationRateLimiter = createUserRateLimiter(
+  "generation",
+  GENERATION_LIMIT_MAX,
+);
+const visibilityRateLimiter = createUserRateLimiter(
+  "visibility",
+  VISIBILITY_LIMIT_MAX,
+  (req) => `:${req.params.reportId}`,
+);
+
 // Skip rate limiting in development
 const _rateLimiter =
   process.env.NODE_ENV === "production"
@@ -286,6 +325,16 @@ const _rateLimiter =
 const reportLimiter =
   process.env.NODE_ENV === "production"
     ? reportRateLimiter
+    : (_req: RequestWithLogger, _res: Response, next: NextFunction) => next();
+
+const generationLimiter =
+  process.env.NODE_ENV === "production"
+    ? generationRateLimiter
+    : (_req: RequestWithLogger, _res: Response, next: NextFunction) => next();
+
+const visibilityLimiter =
+  process.env.NODE_ENV === "production"
+    ? visibilityRateLimiter
     : (_req: RequestWithLogger, _res: Response, next: NextFunction) => next();
 
 const authLimiter =
@@ -300,12 +349,14 @@ const healthLimiter =
 
 /**
  * Creates report
- * Uses reportLimiter (2000 req/15min per IP)
+ * Uses reportLimiter (2000 req/15min per IP) and generationLimiter (20/hour per user)
  */
 app.post(
   "/create",
   reportLimiter,
   authMiddleware(),
+  generationLimiter,
+  uploadJsonParser,
   create as unknown as express.RequestHandler,
 );
 
@@ -428,6 +479,7 @@ app.post(
   "/api/elicitation/events/:id/generate-report",
   authLimiter,
   authMiddleware(),
+  generationLimiter,
   generateReportForEvent as unknown as express.RequestHandler,
 );
 
@@ -486,7 +538,7 @@ app.patch(
   "/report/:reportId/visibility",
   reportLimiter,
   authMiddleware(),
-  visibilityRateLimitMiddleware() as unknown as express.RequestHandler,
+  visibilityLimiter,
   updateReportVisibility as unknown as express.RequestHandler,
 );
 
