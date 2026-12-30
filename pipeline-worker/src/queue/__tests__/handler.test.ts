@@ -523,6 +523,9 @@ describe("handlePipelineJob - running state staleness check", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // handlePipelineJob's config validation requires an LLM API key to be
+    // present before it reaches the staleness/resume logic under test here.
+    vi.stubEnv("OPENAI_API_KEY", "test-openai-key");
     const mocks = createTestMocks();
     mockStateStore = mocks.stateStore;
     mockStorage = mocks.storage;
@@ -531,6 +534,7 @@ describe("handlePipelineJob - running state staleness check", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("should skip resuming a fresh 'running' state (< lock TTL)", async () => {
@@ -693,6 +697,9 @@ describe("handlePipelineJob - orphaned file detection", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // handlePipelineJob's config validation requires an LLM API key to be
+    // present before it reaches the orphaned-file detection logic under test.
+    vi.stubEnv("OPENAI_API_KEY", "test-openai-key");
     const mocks = createTestMocks();
     mockStateStore = mocks.stateStore;
     mockStorage = mocks.storage;
@@ -701,6 +708,7 @@ describe("handlePipelineJob - orphaned file detection", () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it("should skip when GCS file exists and Firestore status is completed", async () => {
