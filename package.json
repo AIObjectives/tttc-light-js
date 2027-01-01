@@ -137,7 +137,7 @@
       "webpack": "5.104.1",
       "webpack-dev-middleware": "7.4.6",
       "websocket-driver": "0.8.3",
-      "ws@8": "8.21.0",
+      "ws@8": "8.23.4",
       "yaml": "2.9.0"
     },
     "patchedDependencies": {
